@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎲 Dice Royale</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --card: #1a1a28;
+    --neon: #f0c040;
+    --neon2: #e05050;
+    --neon3: #40d0a0;
+    --text: #e8e8f0;
+    --muted: #6060a0;
+    --border: rgba(240,192,64,0.15);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Barlow', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem 1rem;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(240,192,64,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(240,192,64,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 480px;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    margin-bottom: 2rem;
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3.5rem;
+    letter-spacing: 0.1em;
+    color: var(--neon);
+    text-shadow: 0 0 20px rgba(240,192,64,0.5), 0 0 60px rgba(240,192,64,0.2);
+    line-height: 1;
+  }
+
+  .tagline {
+    font-size: 0.75rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 0.3rem;
+  }
+
+  /* Score bar */
+  .scorebar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1rem 1.2rem;
+  }
+
+  .score-player { text-align: left; }
+  .score-computer { text-align: right; }
+
+  .score-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.2rem;
+  }
+
+  .score-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.4rem;
+    line-height: 1;
+  }
+
+  .score-player .score-num { color: var(--neon3); text-shadow: 0 0 10px rgba(64,208,160,0.4); }
+  .score-computer .score-num { color: var(--neon2); text-shadow: 0 0 10px rgba(224,80,80,0.4); }
+
+  .vs {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.2rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+
+  /* Round badge */
+  .round-badge {
+    text-align: center;
+    margin-bottom: 1rem;
+  }
+
+  .round-badge span {
+    font-size: 0.7rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 0.3rem 1rem;
+    border-radius: 100px;
+  }
+
+  /* Dice area */
+  .arena {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 1.8rem 1.5rem;
+    margin-bottom: 1.2rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .arena::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 200px;
+    height: 200px;
+    background: radial-gradient(circle, rgba(240,192,64,0.05) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .dice-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 2rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .dice-side {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+    flex: 1;
+  }
+
+  .dice-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* The Dice */
+  .dice {
+    width: 80px;
+    height: 80px;
+    background: var(--surface);
+    border-radius: 16px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    padding: 10px;
+    gap: 4px;
+    border: 2px solid var(--border);
+    transition: transform 0.1s;
+    position: relative;
+    cursor: default;
+  }
+
+  .dice.rolling {
+    animation: shake 0.5s ease-in-out;
+  }
+
+  @keyframes shake {
+    0%   { transform: rotate(0deg) scale(1); }
+    15%  { transform: rotate(-12deg) scale(1.05); }
+    30%  { transform: rotate(10deg) scale(0.95); }
+    45%  { transform: rotate(-8deg) scale(1.05); }
+    60%  { transform: rotate(6deg) scale(0.95); }
+    75%  { transform: rotate(-4deg) scale(1.02); }
+    90%  { transform: rotate(2deg) scale(0.98); }
+    100% { transform: rotate(0deg) scale(1); }
+  }
+
+  .dot {
+    border-radius: 50%;
+    width: 100%;
+    height: 100%;
+  }
+
+  .dot.on { background: var(--neon); box-shadow: 0 0 6px rgba(240,192,64,0.8); }
+  .dot.comp.on { background: var(--neon2); box-shadow: 0 0 6px rgba(224,80,80,0.8); }
+  .dot.off { background: transparent; }
+
+  .dice-total {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.8rem;
+    line-height: 1;
+  }
+
+  .dice-total.player { color: var(--neon3); }
+  .dice-total.computer { color: var(--neon2); }
+
+  .arena-divider {
+    width: 1px;
+    height: 80px;
+    background: var(--border);
+  }
+
+  /* Result banner */
+  .result-banner {
+    text-align: center;
+    padding: 0.6rem;
+    border-radius: 10px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.3rem;
+    letter-spacing: 0.1em;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+  }
+
+  .result-banner.win { background: rgba(64,208,160,0.15); color: var(--neon3); border: 1px solid rgba(64,208,160,0.3); }
+  .result-banner.lose { background: rgba(224,80,80,0.12); color: var(--neon2); border: 1px solid rgba(224,80,80,0.25); }
+  .result-banner.draw { background: rgba(240,192,64,0.1); color: var(--neon); border: 1px solid rgba(240,192,64,0.25); }
+  .result-banner.waiting { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+
+  /* Buttons */
+  .btn-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .btn {
+    padding: 0.9rem;
+    border: none;
+    border-radius: 14px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.1rem;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: white;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .btn:hover::after { opacity: 0.06; }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .btn-roll {
+    background: var(--neon);
+    color: #0a0a0f;
+    box-shadow: 0 4px 20px rgba(240,192,64,0.3);
+    grid-column: 1 / -1;
+    font-size: 1.3rem;
+    padding: 1.1rem;
+  }
+
+  .btn-roll:hover:not(:disabled) {
+    box-shadow: 0 6px 30px rgba(240,192,64,0.5);
+    transform: translateY(-1px);
+  }
+
+  .btn-reset {
+    background: var(--card);
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+
+  .btn-best {
+    background: var(--card);
+    color: var(--neon3);
+    border: 1px solid rgba(64,208,160,0.2);
+  }
+
+  /* History */
+  .history {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1rem 1.2rem;
+  }
+
+  .history-header {
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.75rem;
+  }
+
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    max-height: 120px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.82rem;
+    padding: 0.3rem 0.5rem;
+    border-radius: 8px;
+    background: var(--surface);
+    animation: fadeIn 0.3s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .h-round { color: var(--muted); font-size: 0.72rem; width: 50px; }
+  .h-score { font-family: 'Bebas Neue', sans-serif; font-size: 1rem; letter-spacing: 0.05em; }
+  .h-score .p { color: var(--neon3); }
+  .h-score .c { color: var(--neon2); }
+  .h-result { font-size: 0.72rem; font-weight: 600; }
+  .h-result.win { color: var(--neon3); }
+  .h-result.lose { color: var(--neon2); }
+  .h-result.draw { color: var(--neon); }
+
+  .no-history { color: var(--muted); font-size: 0.82rem; text-align: center; padding: 0.5rem 0; }
+
+  /* Stats */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.6rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.75rem 0.5rem;
+    text-align: center;
+  }
+
+  .stat-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.6rem;
+    line-height: 1;
+  }
+
+  .stat-num.w { color: var(--neon3); }
+  .stat-num.l { color: var(--neon2); }
+  .stat-num.d { color: var(--neon); }
+  .stat-lbl { font-size: 0.62rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-top: 0.2rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">🎲 DICE ROYALE</div>
+    <div class="tagline">ทอยลูกเต๋า — ท้าชน CPU</div>
+  </header>
+
+  <!-- Score -->
+  <div class="scorebar">
+    <div class="score-player">
+      <div class="score-label">คุณ</div>
+      <div class="score-num" id="pscore">0</div>
+    </div>
+    <div class="vs">VS</div>
+    <div class="score-computer">
+      <div class="score-label">CPU</div>
+      <div class="score-num" id="cscore">0</div>
+    </div>
+  </div>
+
+  <!-- Round -->
+  <div class="round-badge"><span id="round-label">รอบที่ 1</span></div>
+
+  <!-- Arena -->
+  <div class="arena">
+    <div class="dice-row">
+      <div class="dice-side">
+        <div class="dice-label">คุณ</div>
+        <div class="dice" id="pdice">
+          <div class="dot off" id="p0"></div><div class="dot off" id="p1"></div><div class="dot off" id="p2"></div>
+          <div class="dot off" id="p3"></div><div class="dot off" id="p4"></div><div class="dot off" id="p5"></div>
+          <div class="dot off" id="p6"></div><div class="dot off" id="p7"></div><div class="dot off" id="p8"></div>
+        </div>
+        <div class="dice-total player" id="ptotal">—</div>
+      </div>
+
+      <div class="arena-divider"></div>
+
+      <div class="dice-side">
+        <div class="dice-label">CPU</div>
+        <div class="dice" id="cdice">
+          <div class="dot comp off" id="c0"></div><div class="dot comp off" id="c1"></div><div class="dot comp off" id="c2"></div>
+          <div class="dot comp off" id="c3"></div><div class="dot comp off" id="c4"></div><div class="dot comp off" id="c5"></div>
+          <div class="dot comp off" id="c6"></div><div class="dot comp off" id="c7"></div><div class="dot comp off" id="c8"></div>
+        </div>
+        <div class="dice-total computer" id="ctotal">—</div>
+      </div>
+    </div>
+
+    <div class="result-banner waiting" id="result-banner">ทอยลูกเต๋าเพื่อเริ่มเล่น</div>
+  </div>
+
+  <!-- Buttons -->
+  <div class="btn-group">
+    <button class="btn btn-roll" id="roll-btn" onclick="roll()">🎲 ทอยเลย!</button>
+    <button class="btn btn-reset" onclick="resetGame()">↺ เริ่มใหม่</button>
+    <button class="btn btn-best" onclick="showBest()">🏆 สถิติ</button>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-num w" id="sw">0</div>
+      <div class="stat-lbl">ชนะ</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num d" id="sd">0</div>
+      <div class="stat-lbl">เสมอ</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num l" id="sl">0</div>
+      <div class="stat-lbl">แพ้</div>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="history">
+    <div class="history-header">ประวัติการทอย</div>
+    <div class="history-list" id="history-list">
+      <div class="no-history">ยังไม่มีประวัติ</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// Dice dot patterns (3x3 grid, index 0–8)
+const PATTERNS = {
+  1: [false,false,false, false,true,false,  false,false,false],
+  2: [true,false,false,  false,false,false,  false,false,true],
+  3: [true,false,false,  false,true,false,   false,false,true],
+  4: [true,false,true,   false,false,false,  true,false,true],
+  5: [true,false,true,   false,true,false,   true,false,true],
+  6: [true,false,true,   true,false,true,    true,false,true],
+};
+
+let state = {
+  pScore: 0, cScore: 0, round: 1,
+  wins: 0, draws: 0, losses: 0,
+  history: [], rolling: false,
+  bestStreak: 0, curStreak: 0,
+};
+
+function roll() {
+  if (state.rolling) return;
+  state.rolling = true;
+
+  const btn = document.getElementById('roll-btn');
+  btn.disabled = true;
+
+  const pdice = document.getElementById('pdice');
+  const cdice = document.getElementById('cdice');
+  pdice.classList.add('rolling');
+  cdice.classList.add('rolling');
+
+  // Flash random numbers during roll
+  let flashes = 0;
+  const flashInterval = setInterval(() => {
+    const fakeP = Math.ceil(Math.random() * 6);
+    const fakeC = Math.ceil(Math.random() * 6);
+    renderDice('p', fakeP);
+    renderDice('c', fakeC, true);
+    flashes++;
+    if (flashes >= 8) {
+      clearInterval(flashInterval);
+      finishRoll();
+    }
+  }, 60);
+}
+
+function finishRoll() {
+  const p = Math.ceil(Math.random() * 6);
+  const c = Math.ceil(Math.random() * 6);
+
+  renderDice('p', p);
+  renderDice('c', c, true);
+
+  document.getElementById('ptotal').textContent = p;
+  document.getElementById('ctotal').textContent = c;
+
+  const pdice = document.getElementById('pdice');
+  const cdice = document.getElementById('cdice');
+  pdice.classList.remove('rolling');
+  cdice.classList.remove('rolling');
+
+  let result, cls;
+  if (p > c) {
+    result = '🏆 คุณชนะ!';
+    cls = 'win';
+    state.wins++;
+    state.pScore++;
+    state.curStreak++;
+    if (state.curStreak > state.bestStreak) state.bestStreak = state.curStreak;
+  } else if (p < c) {
+    result = '💀 CPU ชนะ';
+    cls = 'lose';
+    state.losses++;
+    state.cScore++;
+    state.curStreak = 0;
+  } else {
+    result = '⚡ เสมอ!';
+    cls = 'draw';
+    state.draws++;
+    state.curStreak = 0;
+  }
+
+  // Banner
+  const banner = document.getElementById('result-banner');
+  banner.className = 'result-banner ' + cls;
+  banner.textContent = result;
+
+  // Scores
+  document.getElementById('pscore').textContent = state.pScore;
+  document.getElementById('cscore').textContent = state.cScore;
+
+  // Stats
+  document.getElementById('sw').textContent = state.wins;
+  document.getElementById('sd').textContent = state.draws;
+  document.getElementById('sl').textContent = state.losses;
+
+  // History
+  state.history.unshift({ round: state.round, p, c, cls });
+  renderHistory();
+
+  state.round++;
+  document.getElementById('round-label').textContent = `รอบที่ ${state.round}`;
+
+  state.rolling = false;
+  document.getElementById('roll-btn').disabled = false;
+}
+
+function renderDice(prefix, value, isComp = false) {
+  const pattern = PATTERNS[value];
+  for (let i = 0; i < 9; i++) {
+    const dot = document.getElementById(prefix + i);
+    dot.className = 'dot' + (isComp ? ' comp' : '') + (pattern[i] ? ' on' : ' off');
+  }
+}
+
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  if (state.history.length === 0) {
+    list.innerHTML = '<div class="no-history">ยังไม่มีประวัติ</div>';
+    return;
+  }
+  list.innerHTML = state.history.slice(0, 20).map(h => `
+    <div class="history-item">
+      <span class="h-round">รอบ ${h.round}</span>
+      <span class="h-score"><span class="p">${h.p}</span> — <span class="c">${h.c}</span></span>
+      <span class="h-result ${h.cls}">${h.cls === 'win' ? 'ชนะ' : h.cls === 'lose' ? 'แพ้' : 'เสมอ'}</span>
+    </div>
+  `).join('');
+}
+
+function resetGame() {
+  state = { pScore:0, cScore:0, round:1, wins:0, draws:0, losses:0, history:[], rolling:false, bestStreak:0, curStreak:0 };
+  document.getElementById('pscore').textContent = '0';
+  document.getElementById('cscore').textContent = '0';
+  document.getElementById('ptotal').textContent = '—';
+  document.getElementById('ctotal').textContent = '—';
+  document.getElementById('sw').textContent = '0';
+  document.getElementById('sd').textContent = '0';
+  document.getElementById('sl').textContent = '0';
+  document.getElementById('round-label').textContent = 'รอบที่ 1';
+  document.getElementById('result-banner').className = 'result-banner waiting';
+  document.getElementById('result-banner').textContent = 'ทอยลูกเต๋าเพื่อเริ่มเล่น';
+  // Reset dice visuals
+  for (let i = 0; i < 9; i++) {
+    document.getElementById('p'+i).className = 'dot off';
+    document.getElementById('c'+i).className = 'dot comp off';
+  }
+  renderHistory();
+}
+
+function showBest() {
+  const total = state.wins + state.draws + state.losses;
+  const rate = total > 0 ? Math.round(state.wins / total * 100) : 0;
+  alert(`🏆 สถิติของคุณ\n\nรวมทั้งหมด: ${total} รอบ\nชนะ: ${state.wins} ครั้ง (${rate}%)\nเสมอ: ${state.draws} ครั้ง\nแพ้: ${state.losses} ครั้ง\n\nคะแนน: คุณ ${state.pScore} — CPU ${state.cScore}\nWin streak สูงสุด: ${state.bestStreak} ครั้ง`);
+}
+</script>
+</body>
+</html>
